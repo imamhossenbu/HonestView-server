@@ -14,41 +14,54 @@ const uri = `mongodb+srv://${process.env.db_user}:${process.env.db_password}@clu
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(uri, {
-  serverApi: {
-    version: ServerApiVersion.v1,
-    strict: true,
-    deprecationErrors: true,
-  }
+    serverApi: {
+        version: ServerApiVersion.v1,
+        strict: true,
+        deprecationErrors: true,
+    }
 });
 
 async function run() {
-  try {
+    try {
 
-    const ServiceCollection = client.db('ServiceData').collection('services');
+        const ServiceCollection = client.db('ServiceData').collection('services');
 
 
-    app.post('/services', async(req,res)=>{
-        const service = req.body;
-        const result = await ServiceCollection.insertOne(service);
-        res.send(result);
-    })
-    // Connect the client to the server	(optional starting in v4.7)
-    await client.connect();
-    // Send a ping to confirm a successful connection
-    await client.db("admin").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!");
-  } finally {
-    // Ensures that the client will close when you finish/error
-    // await client.close();
-  }
+        app.post('/services', async (req, res) => {
+            const service = req.body;
+            const result = await ServiceCollection.insertOne(service);
+            res.send(result);
+        })
+
+
+        app.get('/services', async (req, res) => {
+            const result = await ServiceCollection.find()
+                .limit(6)
+                .toArray();
+            res.send(result);
+        })
+        app.get('/servicesAll', async (req, res) => {
+            const result = await ServiceCollection.find()
+                .toArray();
+            res.send(result);
+        })
+        // Connect the client to the server	(optional starting in v4.7)
+        await client.connect();
+        // Send a ping to confirm a successful connection
+        await client.db("admin").command({ ping: 1 });
+        console.log("Pinged your deployment. You successfully connected to MongoDB!");
+    } finally {
+        // Ensures that the client will close when you finish/error
+        // await client.close();
+    }
 }
 run().catch(console.dir);
 
 
 app.get('/', (req, res) => {
-  res.send('Hello World!')
+    res.send('Hello World!')
 })
 
 app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`)
+    console.log(`Example app listening on port ${port}`)
 })
