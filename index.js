@@ -25,7 +25,7 @@ async function run() {
     try {
 
         const ServiceCollection = client.db('ServiceData').collection('services');
-
+        const reviewCollection = client.db('ServiceData').collection('reviews');
 
         app.post('/services', async (req, res) => {
             const service = req.body;
@@ -85,6 +85,17 @@ async function run() {
             const result = await ServiceCollection.updateOne(filter,service,option)
             res.send(result);
         })
+
+        // review collection
+
+        app.post('/reviews',async(req , res)=>{
+            const review = req.body;
+            const result = reviewCollection.insertOne(review);
+            res.send(result);
+        })
+
+        
+
         // Connect the client to the server	(optional starting in v4.7)
         await client.connect();
         // Send a ping to confirm a successful connection
