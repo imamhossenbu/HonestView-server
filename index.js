@@ -9,7 +9,7 @@ app.use(express.json());
 
 
 
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const uri = `mongodb+srv://${process.env.db_user}:${process.env.db_password}@cluster0.ezhxw.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
@@ -45,6 +45,22 @@ async function run() {
                 .toArray();
             res.send(result);
         })
+
+        app.get('/services/:id',async(req,res)=>{
+            const id = req.params.id;
+            const query = {_id: new ObjectId(id)};
+            const result= await ServiceCollection.findOne(query);
+            res.send(result);
+        })
+
+        app.get('/servicesByEmail', async (req, res) => {
+            const email = req.query.email; // Extract email from query parameters
+            console.log('user email', email);
+            const query = { userEmail: email };
+            const result = await ServiceCollection.find(query).toArray();
+            res.send(result);
+        });
+        
         // Connect the client to the server	(optional starting in v4.7)
         await client.connect();
         // Send a ping to confirm a successful connection
