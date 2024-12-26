@@ -1,71 +1,77 @@
 require('dotenv').config();
-const express = require('express')
-const cors = require('cors')
-const app = express()
+const express = require('express');
+const cors = require('cors');
+const jwt = require('jsonwebtoken');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
+const cookieParser = require('cookie-parser');
+const app = express();
 const port = process.env.PORT || 3000;
 
-app.use(cors());
+// CORS Configuration
+const corsOptions = {
+    origin: ['http://localhost:5176','https://b10-assignment-11-593fd.web.app','https://b10-a-11-honestview.netlify.app/','https://b10-assignment-11-593fd.firebaseapp.com'], 
+    credentials: true,
+    optionsSuccessStatus: 200,
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
+app.use(cookieParser());
 
-
-
-const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
+// MongoDB Connection Setup
 const uri = `mongodb+srv://${process.env.db_user}:${process.env.db_password}@cluster0.ezhxw.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
-// Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(uri, {
     serverApi: {
         version: ServerApiVersion.v1,
         strict: true,
         deprecationErrors: true,
-    }
+    },
 });
+
+const verifyToken = (req, res, next) => {
+    const token = req.cookies?.token;
+
+    if (!token) return res.status(401).send({ message: 'unauthorized' })
+    jwt.verify(token, process.env.SECRET_KEY, (err, decoded) => {
+        if (err) {
+            return res.status(401).send({ message: 'unauthorized' })
+        }
+        req.user = decoded;
+    })
+
+    next();
+}
 
 async function run() {
     try {
+        // Connect to MongoDB
+        // await client.connect();
+        // console.log('Successfully connected to MongoDB!');
 
+        // Collections
         const ServiceCollection = client.db('ServiceData').collection('services');
         const reviewCollection = client.db('ServiceData').collection('reviews');
 
+        // Service Endpoints
         app.post('/services', async (req, res) => {
-            const service = req.body;
-            const result = await ServiceCollection.insertOne(service);
-            res.send(result);
-        })
-
+            try {
+                const service = req.body;
+                const result = await ServiceCollection.insertOne(service);
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: 'Error adding service' });
+            }
+        });
 
         app.get('/services', async (req, res) => {
-            const result = await ServiceCollection.find()
-                .limit(6)
-                .toArray();
-            res.send(result);
-        })
-        app.get('/servicesAll', async (req, res) => {
-            const filter = req.query.filter;
-            const search = req.query.search;
-            let query = {
-                $or: [
-                  { serviceTitle: { $regex: search, $options: 'i' } },
-                  { category: { $regex: search, $options: 'i' } },
-                  { companyName: { $regex: search, $options: 'i' } }
-                ]
-              };
-            if(filter) query.category = filter;
-            const result = await ServiceCollection.find(query)
-                .toArray();
-            res.send(result);
-        })
-
-
-        // app.get('/categories',async(req, res)=>{
-        // })
-
-        app.get('/services/:id', async (req, res) => {
-            const id = req.params.id;
-            const query = { _id: new ObjectId(id) };
-            const result = await ServiceCollection.findOne(query);
-            res.send(result);
-        })
+            try {
+                const result = await ServiceCollection.find().limit(6).toArray();
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: 'Error fetching services' });
+            }
+        });
 
         app.get('/servicesByEmail', async (req, res) => {
             const email = req.query.email;
@@ -75,39 +81,74 @@ async function run() {
             res.send(result);
         });
 
+        app.get('/servicesAll', async (req, res) => {
+            try {
+                const { filter, search } = req.query;
+                const query = {
+                    $or: [
+                        { serviceTitle: { $regex: search, $options: 'i' } },
+                        { category: { $regex: search, $options: 'i' } },
+                        { companyName: { $regex: search, $options: 'i' } },
+                    ],
+                };
+                if (filter) query.category = filter;
 
-        app.delete('/services/:id', async (req, res) => {
+                const result = await ServiceCollection.find(query).toArray();
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: 'Error fetching services' });
+            }
+        });
+
+        app.get('/services/:id', async (req, res) => {
             const id = req.params.id;
             const query = { _id: new ObjectId(id) };
-            const result = await ServiceCollection.deleteOne(query);
-            res.send(result)
+            const result = await ServiceCollection.findOne(query);
+            res.send(result);
         })
+
+        app.delete('/services/:id', async (req, res) => {
+            try {
+                const id = req.params.id;
+                const result = await ServiceCollection.deleteOne({ _id: new ObjectId(id) });
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: 'Error deleting service' });
+            }
+        });
 
         app.put('/updateServices/:id', async (req, res) => {
-            const id = req.params.id;
-            const filter = { _id: new ObjectId(id) };
-            const updatedService = req.body;
-            const option = { upsert: true };
-            const service = {
-                $set: {
-                    serviceImage: updatedService.serviceImage,
-                    serviceTitle: updatedService.serviceTitle,
-                    description: updatedService.description,
-                    price: updatedService.price
-                }
+            try {
+                const id = req.params.id;
+                const updatedService = req.body;
+                const result = await ServiceCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    {
+                        $set: {
+                            serviceImage: updatedService.serviceImage,
+                            serviceTitle: updatedService.serviceTitle,
+                            description: updatedService.description,
+                            price: updatedService.price,
+                        },
+                    },
+                    { upsert: true }
+                );
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: 'Error updating service' });
             }
-            const result = await ServiceCollection.updateOne(filter, service, option)
-            res.send(result);
-        })
+        });
 
-        // review collection
-
+        // Review Endpoints
         app.post('/reviews', async (req, res) => {
-            const review = req.body;
-            const result = reviewCollection.insertOne(review);
-            res.send(result);
-        })
-
+            try {
+                const review = req.body;
+                const result = await reviewCollection.insertOne(review);
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: 'Error adding review' });
+            }
+        });
         app.get('/reviews/:id', async (req, res) => {
             const id = req.params.id;
             const query = { serviceId: id }
@@ -115,22 +156,17 @@ async function run() {
             res.send(result)
         })
 
-
-        app.get('/reviewsByEmail', async (req, res) => {
-            const email = req.query.email;
-            console.log('user email', email);
-
+        app.get('/reviewsByEmail', verifyToken, async (req, res) => {
             try {
-                // Step 1: Fetch reviews by the user's email
-                const reviews = await reviewCollection.find({ email: email }).toArray();
-
-                // Step 2: Convert serviceIds to ObjectId
+                const decodedEmail = req.user?.email;
+                const email = req.query.email;
+                const reviews = await reviewCollection.find({ email }).toArray();
+                if (decodedEmail !== email) {
+                    return res.status(401).send({ message: 'unauthorized access' });
+                }
                 const serviceIds = reviews.map((review) => new ObjectId(review.serviceId));
-
-                // Step 3: Fetch corresponding services
                 const services = await ServiceCollection.find({ _id: { $in: serviceIds } }).toArray();
 
-                // Step 4: Merge reviews with service details
                 const mergedData = reviews.map((review) => {
                     const service = services.find((s) => s._id.toString() === review.serviceId);
                     return { ...review, serviceDetails: service || null };
@@ -138,51 +174,75 @@ async function run() {
 
                 res.send(mergedData);
             } catch (error) {
-                console.error('Error fetching reviews with service data:', error);
-                res.status(500).send({ message: 'Error fetching data' });
+                res.status(500).send({ message: 'Error fetching reviews by email' });
             }
         });
 
-
-        app.delete('/reviews/:id',async(req , res)=>{
-            const id = req.params.id;
-            const query = { _id: new ObjectId(id) };
-            const result = await reviewCollection.deleteOne(query);
-            res.send(result)
-        })
-
-        app.put('/updateReviews/:id', async (req, res) => {
-            const id = req.params.id;
-            const filter = { _id: new ObjectId(id) };
-            const updatedReviews = req.body;
-            const option = { upsert: true };
-            const review = {
-                $set: {
-                    reviewText: updatedReviews.reviewText,
-                    rating: updatedReviews.rating
-                }
+        app.delete('/reviews/:id',verifyToken, async (req, res) => {
+            try {
+                const id = req.params.id;
+                const result = await reviewCollection.deleteOne({ _id: new ObjectId(id) });
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: 'Error deleting review' });
             }
-            const result = await reviewCollection.updateOne(filter, review, option)
-            res.send(result);
-        })
+        });
 
-        // Connect the client to the server	(optional starting in v4.7)
-        await client.connect();
-        // Send a ping to confirm a successful connection
-        await client.db("admin").command({ ping: 1 });
-        console.log("Pinged your deployment. You successfully connected to MongoDB!");
-    } finally {
-        // Ensures that the client will close when you finish/error
-        // await client.close();
+        app.put('/updateReviews/:id',verifyToken, async (req, res) => {
+            try {
+                const id = req.params.id;
+                const updatedReviews = req.body;
+                const result = await reviewCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    {
+                        $set: {
+                            reviewText: updatedReviews.reviewText,
+                            rating: updatedReviews.rating,
+                        },
+                    },
+                    { upsert: true }
+                );
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: 'Error updating review' });
+            }
+        });
+
+        // JWT Token Endpoint
+        app.post('/jwt', (req, res) => {
+            try {
+                const email = req.body;
+                const token = jwt.sign(email, process.env.SECRET_KEY, { expiresIn: '5h' });
+                res.cookie('token', token, {
+                    httpOnly: true,
+                    secure: process.env.NODE_ENV === 'production',
+                    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
+                }).send({ success: true });
+            } catch (error) {
+                res.status(500).send({ message: 'Error generating token' });
+            }
+        });
+
+        // Logout Endpoint
+        app.post('/logout', (req, res) => {
+            res.clearCookie('token', {
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
+            }).send({ success: true });
+        });
+
+        // Root Endpoint
+        app.get('/', (req, res) => {
+            res.send('Hello World!');
+        });
+
+        // Start the Server
+        app.listen(port, () => {
+            console.log(`Server is running on port ${port}`);
+        });
+    } catch (error) {
+        console.error('Error during server setup:', error);
     }
 }
-run().catch(console.dir);
 
-
-app.get('/', (req, res) => {
-    res.send('Hello World!')
-})
-
-app.listen(port, () => {
-    console.log(`Example app listening on port ${port}`)
-})
+run().catch((error) => console.error('Failed to run server:', error));
