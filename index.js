@@ -9,7 +9,7 @@ const port = process.env.PORT || 3000;
 
 // CORS Configuration
 const corsOptions = {
-    origin: ['http://localhost:5176','https://b10-assignment-11-593fd.web.app','https://b10-a-11-honestview.netlify.app/','https://b10-assignment-11-593fd.firebaseapp.com'], 
+    origin: ['http://localhost:5173', 'https://b10-assignment-11-593fd.web.app', 'https://b10-a-11-honestview.netlify.app/', 'https://b10-assignment-11-593fd.firebaseapp.com'],
     credentials: true,
     optionsSuccessStatus: 200,
 };
@@ -38,15 +38,16 @@ const verifyToken = (req, res, next) => {
             return res.status(401).send({ message: 'unauthorized' })
         }
         req.user = decoded;
+        next();
     })
 
-    next();
+
 }
 
 async function run() {
     try {
         // Connect to MongoDB
-        // await client.connect();
+        await client.connect();
         // console.log('Successfully connected to MongoDB!');
 
         // Collections
@@ -117,6 +118,26 @@ async function run() {
             }
         });
 
+        app.get('/count', async (req, res) => {
+            const email = req.query.email;
+            if (!email) {
+                return res.status(400).send({ error: 'Email query parameter is required' });
+            }
+
+            const servicesCount = await ServiceCollection.countDocuments();
+            const reviewsCount = await reviewCollection.countDocuments();
+            // const uniqueEmails = await ServiceCollection.distinct('userEmail');
+            const uniqueEmails = await ServiceCollection.countDocuments({userEmail: email})
+            const userCount = uniqueEmails?.length;
+            console.log(userCount);
+
+            res.send({
+                servicesCount,
+                reviewsCount,
+                userCount
+            });
+        })
+
         app.put('/updateServices/:id', async (req, res) => {
             try {
                 const id = req.params.id;
@@ -178,7 +199,7 @@ async function run() {
             }
         });
 
-        app.delete('/reviews/:id',verifyToken, async (req, res) => {
+        app.delete('/reviews/:id', async (req, res) => {
             try {
                 const id = req.params.id;
                 const result = await reviewCollection.deleteOne({ _id: new ObjectId(id) });
@@ -188,7 +209,7 @@ async function run() {
             }
         });
 
-        app.put('/updateReviews/:id',verifyToken, async (req, res) => {
+        app.put('/updateReviews/:id', async (req, res) => {
             try {
                 const id = req.params.id;
                 const updatedReviews = req.body;
