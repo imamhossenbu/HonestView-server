@@ -38,16 +38,16 @@ const verifyToken = (req, res, next) => {
             return res.status(401).send({ message: 'unauthorized' })
         }
         req.user = decoded;
+
         next();
     })
-
 
 }
 
 async function run() {
     try {
         // Connect to MongoDB
-        await client.connect();
+        // await client.connect();
         // console.log('Successfully connected to MongoDB!');
 
         // Collections
@@ -119,24 +119,26 @@ async function run() {
         });
 
         app.get('/count', async (req, res) => {
-            const email = req.query.email;
-            if (!email) {
-                return res.status(400).send({ error: 'Email query parameter is required' });
+            try {
+                const servicesCount = await ServiceCollection.countDocuments();
+                const reviewsCount = await reviewCollection.countDocuments();
+                
+                // Return a static count for users or any relevant placeholder
+                // const userCount = await ServiceCollection.distinct('userEmail').then(uniqueEmails => uniqueEmails.length);
+                const emailCount = await ServiceCollection.countDocuments({ userEmail: { $exists: true } });
+
+                
+        
+                res.send({
+                    servicesCount,
+                    reviewsCount,
+                   emailCount
+                });
+            } catch (error) {
+                console.error('Error fetching counts:', error);
             }
-
-            const servicesCount = await ServiceCollection.countDocuments();
-            const reviewsCount = await reviewCollection.countDocuments();
-            // const uniqueEmails = await ServiceCollection.distinct('userEmail');
-            const uniqueEmails = await ServiceCollection.countDocuments({userEmail: email})
-            const userCount = uniqueEmails?.length;
-            console.log(userCount);
-
-            res.send({
-                servicesCount,
-                reviewsCount,
-                userCount
-            });
-        })
+        });
+        
 
         app.put('/updateServices/:id', async (req, res) => {
             try {
@@ -179,25 +181,28 @@ async function run() {
 
         app.get('/reviewsByEmail', verifyToken, async (req, res) => {
             try {
-                const decodedEmail = req.user?.email;
+                const decodedEmail = req.user?.email; // From JWT
                 const email = req.query.email;
-                const reviews = await reviewCollection.find({ email }).toArray();
+        
                 if (decodedEmail !== email) {
                     return res.status(401).send({ message: 'unauthorized access' });
                 }
+        
+                const reviews = await reviewCollection.find({ email }).toArray();
                 const serviceIds = reviews.map((review) => new ObjectId(review.serviceId));
                 const services = await ServiceCollection.find({ _id: { $in: serviceIds } }).toArray();
-
+        
                 const mergedData = reviews.map((review) => {
                     const service = services.find((s) => s._id.toString() === review.serviceId);
                     return { ...review, serviceDetails: service || null };
                 });
-
+        
                 res.send(mergedData);
             } catch (error) {
                 res.status(500).send({ message: 'Error fetching reviews by email' });
             }
         });
+        
 
         app.delete('/reviews/:id', async (req, res) => {
             try {
