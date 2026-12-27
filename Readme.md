@@ -1,69 +1,73 @@
-## Details
+<div align="center">
 
-This Service API allows for managing services and reviews, including functionality for adding, updating, deleting, and retrieving data. The API uses MongoDB as the database, JWT for authentication, and includes secure token handling via cookies.
+<img src="docs/images/cover.webp" width="100%" alt="HonestView API cover with a sample of its code">
 
-### Key Features:
-- **Services Management**:
-  - Add, update, and delete services.
-  - Retrieve all services or filter by search and category.
-  - Retrieve services based on user email.
+# HonestView API
 
-- **Reviews Management**:
-  - Add, update, and delete reviews.
-  - Retrieve reviews for a specific service or by user email.
-  - Merge reviews with service details.
+**The API behind HonestView, a service review platform**
 
-- **JWT Authentication**:
-  - Issue secure tokens with expiration.
-  - Verify tokens for protected routes.
-  - Logout functionality with cookie clearing.
+<img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js">
+<img src="https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white" alt="Express">
+<img src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB">
 
-- **Database**:
-  - MongoDB is used for data storage.
-  - Collections: `services` and `reviews`.
+<a href="https://github.com/imamhossenbu/HonestView"><b>HonestView</b></a>
 
-### API Endpoints:
+</div>
 
-#### Services
-- `POST /services` - Add a new service.
-- `GET /services` - Retrieve a limited list of services.
-- `GET /servicesByEmail` - Get services by user email.
-- `GET /servicesAll` - Retrieve all services with search and filter capabilities.
-- `GET /services/:id` - Get a specific service by ID.
-- `PUT /updateServices/:id` - Update a specific service.
-- `DELETE /services/:id` - Delete a specific service.
+---
 
-#### Reviews
-- `POST /reviews` - Add a new review.
-- `GET /reviews/:id` - Get reviews for a specific service.
-- `GET /reviewsByEmail` - Retrieve reviews by user email (requires authentication).
-- `PUT /updateReviews/:id` - Update a review by ID.
-- `DELETE /reviews/:id` - Delete a review by ID (requires authentication).
+## The app it powers
 
-#### Authentication
-- `POST /jwt` - Generate a JWT token.
-- `POST /logout` - Clear the JWT token.
+Screens from the HonestView web app, which uses this API.
 
-#### Root
-- `GET /` - Test the server status with a simple "Hello World!" message.
+<table>
+<tr>
+<td width="50%"><img src="docs/images/screen-1.webp" alt="Featured services"><br><sub>Featured services</sub></td>
+<td width="50%"><img src="docs/images/screen-2.webp" alt="Client reviews"><br><sub>Client reviews</sub></td>
+</tr>
+</table>
 
-### CORS Configuration
-The API allows requests from the following origins:
-- `http://localhost:5176`
-- `https://b10-assignment-11-593fd.web.app`
-- `https://b10-a-11-honestview.netlify.app/`
-- `https://b10-assignment-11-593fd.firebaseapp.com`
+## Features
 
-### Environment Variables
-- `PORT`: The port on which the server runs.
-- `db_user`: MongoDB username.
-- `db_password`: MongoDB password.
-- `SECRET_KEY`: Secret key for JWT token generation.
+- Services: add, search, filter, update and delete
+- Reviews: post, edit and delete
+- Reviews by user, protected with a JWT cookie
+- Site counts for the home page
 
-### Middleware
-- `cors`: Configured for secure cross-origin requests.
-- `express.json()`: Parses incoming JSON requests.
-- `cookie-parser`: Handles cookie-based token storage.
+## API routes
 
-### Error Handling
-The API includes error handling for all endpoints, with proper status codes and descriptive error messages.
+| Method | Route | What it does |
+| --- | --- | --- |
+| GET, POST | `/services` | Featured services, add a service |
+| GET | `/servicesAll` | Search and filter services |
+| GET, DELETE | `/services/:id` | One service |
+| PUT | `/updateServices/:id` | Update a service |
+| POST | `/reviews` | Post a review |
+| GET, DELETE | `/reviews/:id` | Read or delete reviews |
+| PUT | `/updateReviews/:id` | Edit a review |
+| GET | `/reviewsByEmail` | My reviews (signed in) |
+| POST | `/jwt`, `/logout` | Start or end a session |
+
+## Run locally
+
+```bash
+git clone https://github.com/imamhossenbu/HonestView-server.git
+cd HonestView-server
+```
+
+Create a `.env` file with your own values:
+
+```env
+PORT=
+NODE_ENV=
+db_user=
+db_password=
+SECRET_KEY=
+```
+
+Then start it:
+
+```bash
+npm install
+npm start
+```
